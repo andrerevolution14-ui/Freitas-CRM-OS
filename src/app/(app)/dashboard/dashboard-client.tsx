@@ -109,7 +109,7 @@ interface Lead {
   id: string
   clientName: string
   status: string
-  estimatedValue: number | null
+  estimatedValue: string | number | null
   createdAt: Date | string
 }
 

@@ -38,7 +38,7 @@ model Lead {
   source             String    @default("Meta Ads")
   status             String    @default("NOVA_LEAD")
   urgency            String?   @default("Sem pressa")
-  estimatedValue     Float?
+  estimatedValue     String?
   provisionalProfit  Float?
   andrePaid          Boolean   @default(false)
   jorgePaid          Boolean   @default(false)

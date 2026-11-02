@@ -40,7 +40,7 @@ import {
   convertLeadToProject,
 } from '@/server/actions/leads'
 import { createNote, updateNote, deleteNote } from '@/server/actions/notes'
-import { formatCurrency, formatDate, getStatusLabel, getUrgencyBadge, cn } from '@/lib/utils'
+import { formatCurrency, formatLeadValue, parseNumericValue, formatDate, getStatusLabel, getUrgencyBadge, cn } from '@/lib/utils'
 import { Modal } from '@/components/ui/modal'
 import { DeleteLeadModal } from '@/components/leads/delete-lead-modal'
 import { UserAvatar } from '@/components/ui/user-avatar'
@@ -96,7 +96,7 @@ type Lead = {
   source: string
   status: LeadStatus
   urgency?: string | null
-  estimatedValue: number | null
+  estimatedValue: string | null
   provisionalProfit?: number | null
   andrePaid?: boolean
   jorgePaid?: boolean
@@ -200,7 +200,7 @@ export function LeadsClient({
           address: editForm.address.trim(),
           aRealizar: editForm.aRealizar.trim() || null,
           source: editForm.source,
-          estimatedValue: editForm.estimatedValue ? parseFloat(editForm.estimatedValue) : null,
+          estimatedValue: editForm.estimatedValue.trim() || null,
           urgency: editForm.urgency,
           status: editForm.status,
         })
@@ -239,7 +239,7 @@ export function LeadsClient({
     )
     .sort((a, b) => {
       if (sortBy === 'value_desc') {
-        return (b.estimatedValue || 0) - (a.estimatedValue || 0)
+        return parseNumericValue(b.estimatedValue) - parseNumericValue(a.estimatedValue)
       }
       if (sortBy === 'name') {
         return a.clientName.localeCompare(b.clientName)
@@ -262,7 +262,7 @@ export function LeadsClient({
       return dateB - dateA
     })
 
-  const totalPipelineValue = filtered.reduce((acc, l) => acc + (l.estimatedValue || 0), 0)
+  const totalPipelineValue = filtered.reduce((acc, l) => acc + parseNumericValue(l.estimatedValue), 0)
 
   // Drag and drop handlers
   function handleDragStart(e: React.DragEvent, id: string) {
@@ -330,7 +330,7 @@ export function LeadsClient({
         address: form.address,
         aRealizar: form.aRealizar.trim() || undefined,
         source: form.source,
-        estimatedValue: form.estimatedValue ? parseFloat(form.estimatedValue) : undefined,
+        estimatedValue: form.estimatedValue.trim() || undefined,
         urgency: form.urgency,
       })
       setLeads((prev) => [
@@ -503,7 +503,7 @@ export function LeadsClient({
       `"${l.email || ''}"`,
       `"${l.address.replace(/"/g, '""')}"`,
       `"${l.source}"`,
-      `"${l.estimatedValue || 0}"`,
+      `"${l.estimatedValue || ''}"`,
       `"${l.status}"`,
       `"${new Date(l.createdAt).toLocaleDateString('pt-PT')}"`,
     ])
@@ -722,7 +722,7 @@ export function LeadsClient({
         <div className="flex lg:grid lg:grid-cols-4 gap-3 items-start overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-none">
           {CRM_COLUMNS.map((col) => {
             const colLeads = filtered.filter((l) => l.status === col.status)
-            const colTotalValue = colLeads.reduce((s, l) => s + (l.estimatedValue || 0), 0)
+            const colTotalValue = colLeads.reduce((s, l) => s + parseNumericValue(l.estimatedValue), 0)
             const isTarget = dragOverCol === col.status
 
             return (
@@ -805,7 +805,7 @@ export function LeadsClient({
                         {/* Value and Source */}
                         <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100">
                           <span className="text-xs font-bold text-slate-900">
-                            {lead.estimatedValue ? formatCurrency(lead.estimatedValue) : 'Valor a definir'}
+                            {lead.estimatedValue ? formatLeadValue(lead.estimatedValue) : 'Valor a definir'}
                           </span>
                           <span className="text-[10px] text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-[2px]">
                             {lead.source}
@@ -954,7 +954,7 @@ export function LeadsClient({
                       </td>
                       <td className="px-4 py-3 text-slate-500">{lead.source}</td>
                       <td className="px-4 py-3 font-bold text-slate-900">
-                        {lead.estimatedValue ? formatCurrency(lead.estimatedValue) : '—'}
+                        {formatLeadValue(lead.estimatedValue)}
                       </td>
                       <td className="px-4 py-3">
                         {lead.provisionalProfit ? (
@@ -1036,7 +1036,7 @@ export function LeadsClient({
                 <p className="text-xs font-bold text-slate-900 truncate">{l.clientName}</p>
                 <p className="text-[11px] text-slate-500 truncate mt-0.5">{l.address}</p>
                 <p className="text-[11px] font-bold text-emerald-700 mt-1">
-                  {l.estimatedValue ? formatCurrency(l.estimatedValue) : '—'}
+                  {formatLeadValue(l.estimatedValue)}
                 </p>
               </div>
             ))}
@@ -1147,7 +1147,7 @@ export function LeadsClient({
 
                         {/* Valor Estimado */}
                         <td className="px-4 py-3 font-bold text-slate-800 whitespace-nowrap">
-                          {lead.estimatedValue ? formatCurrency(lead.estimatedValue) : '—'}
+                          {formatLeadValue(lead.estimatedValue)}
                         </td>
 
                         {/* JUSTIFICAÇÃO / RAZÃO (DESTAQUE MÁXIMO DIRETO NA LINHA) */}
@@ -1245,7 +1245,7 @@ export function LeadsClient({
             { label: 'Telefone de Contacto *', key: 'phone', type: 'tel', placeholder: '912 345 678', required: true },
             { label: 'Morada da Obra *', key: 'address', type: 'text', placeholder: 'Rua Principal, 45, Porto', required: true },
             { label: 'A Realizar', key: 'aRealizar', type: 'textarea', placeholder: 'Ex: Remodelação de cozinha e casa de banho', required: false },
-            { label: 'Valor Estimado do Negócio (€)', key: 'estimatedValue', type: 'number', placeholder: '45000', required: false },
+            { label: 'Valor Estimado do Negócio (€)', key: 'estimatedValue', type: 'text', placeholder: 'Ex: 45000 ou A definir', required: false },
           ].map((field) => (
             <div key={field.key}>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{field.label}</label>
@@ -1587,7 +1587,7 @@ export function LeadsClient({
             { label: 'Telefone de Contacto *', key: 'phone', type: 'tel', placeholder: '912 345 678', required: true },
             { label: 'Morada da Obra *', key: 'address', type: 'text', placeholder: 'Rua Principal, 45, Porto', required: true },
             { label: 'A Realizar', key: 'aRealizar', type: 'textarea', placeholder: 'Ex: Remodelação de cozinha e casa de banho', required: false },
-            { label: 'Valor Estimado do Negócio (€)', key: 'estimatedValue', type: 'number', placeholder: '45000', required: false },
+            { label: 'Valor Estimado do Negócio (€)', key: 'estimatedValue', type: 'text', placeholder: 'Ex: 45000 ou A definir', required: false },
           ].map((field) => (
             <div key={field.key}>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{field.label}</label>

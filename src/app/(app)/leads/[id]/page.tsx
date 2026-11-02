@@ -2,7 +2,7 @@ import { getLead } from '@/server/actions/leads'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Phone, Mail, MapPin, Euro, Calendar, AlertCircle, TrendingUp, Hammer } from 'lucide-react'
-import { formatCurrency, formatDate, getStatusLabel, getUrgencyBadge, cn } from '@/lib/utils'
+import { formatCurrency, formatLeadValue, formatDate, getStatusLabel, getUrgencyBadge, cn } from '@/lib/utils'
 import type { LeadStatus } from '@prisma/client'
 import { DeleteLeadButton } from './delete-lead-button'
 import { EditLeadButton } from './edit-lead-button'
@@ -131,7 +131,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
             {lead.estimatedValue && (
               <div className="flex items-center gap-3 text-sm">
                 <Euro className="w-4 h-4 text-slate-400" />
-                <span className="text-slate-700 text-xs">Valor do Negócio: <strong className="text-slate-900 text-sm font-bold ml-1">{formatCurrency(lead.estimatedValue)}</strong></span>
+                <span className="text-slate-700 text-xs">Valor do Negócio: <strong className="text-slate-900 text-sm font-bold ml-1">{formatLeadValue(lead.estimatedValue)}</strong></span>
               </div>
             )}
             {lead.provisionalProfit && (

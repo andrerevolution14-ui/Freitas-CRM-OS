@@ -25,7 +25,7 @@ interface EditLeadButtonProps {
     address: string
     aRealizar?: string | null
     source?: string | null
-    estimatedValue?: number | null
+    estimatedValue?: string | number | null
     provisionalProfit?: number | null
     urgency?: string | null
     status: string
@@ -77,7 +77,7 @@ export function EditLeadButton({ lead }: EditLeadButtonProps) {
           address: form.address.trim(),
           aRealizar: form.aRealizar.trim() || null,
           source: form.source,
-          estimatedValue: form.estimatedValue ? parseFloat(form.estimatedValue) : null,
+          estimatedValue: form.estimatedValue.trim() || null,
           urgency: form.urgency,
           status: form.status,
         })
@@ -114,7 +114,7 @@ export function EditLeadButton({ lead }: EditLeadButtonProps) {
             { label: 'Telefone de Contacto *', key: 'phone', type: 'tel', placeholder: '912 345 678', required: true },
             { label: 'Morada da Obra *', key: 'address', type: 'text', placeholder: 'Rua Principal, 45, Porto', required: true },
             { label: 'A Realizar', key: 'aRealizar', type: 'textarea', placeholder: 'Ex: Remodelação de cozinha e casa de banho', required: false },
-            { label: 'Valor Estimado do Negócio (€)', key: 'estimatedValue', type: 'number', placeholder: '45000', required: false },
+            { label: 'Valor Estimado do Negócio (€)', key: 'estimatedValue', type: 'text', placeholder: 'Ex: 45000 ou A definir', required: false },
           ].map((field) => (
             <div key={field.key}>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{field.label}</label>

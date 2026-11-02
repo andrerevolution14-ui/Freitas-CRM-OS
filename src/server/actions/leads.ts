@@ -63,7 +63,7 @@ export async function createLead(data: {
   address: string
   aRealizar?: string
   source?: string
-  estimatedValue?: number
+  estimatedValue?: string | number | null
   provisionalProfit?: number
   status?: string
   urgency?: string
@@ -72,6 +72,7 @@ export async function createLead(data: {
   const lead = await prisma.lead.create({
     data: {
       ...data,
+      estimatedValue: data.estimatedValue !== undefined && data.estimatedValue !== null ? String(data.estimatedValue).trim() || null : null,
       urgency: data.urgency || 'Sem pressa',
       createdById,
     },
@@ -99,7 +100,7 @@ export async function updateLead(
     address: string
     aRealizar: string | null
     source: string
-    estimatedValue: number | null
+    estimatedValue: string | number | null
     provisionalProfit: number | null
     andrePaid: boolean
     jorgePaid: boolean
@@ -118,8 +119,7 @@ export async function updateLead(
       ) {
         updatePayload.estimatedValue = null
       } else {
-        const parsed = Number(updatePayload.estimatedValue)
-        updatePayload.estimatedValue = isNaN(parsed) ? null : parsed
+        updatePayload.estimatedValue = String(updatePayload.estimatedValue).trim()
       }
     }
     if ('provisionalProfit' in updatePayload) {

@@ -12,6 +12,28 @@ export function formatCurrency(value: number): string {
   }).format(value)
 }
 
+export function formatLeadValue(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'number') {
+    return isNaN(value) ? '—' : formatCurrency(value)
+  }
+  const str = String(value).trim()
+  if (!str) return '—'
+  const num = Number(str)
+  if (!isNaN(num) && str !== '') {
+    return formatCurrency(num)
+  }
+  return str
+}
+
+export function parseNumericValue(value: string | number | null | undefined): number {
+  if (value === null || value === undefined || value === '') return 0
+  if (typeof value === 'number') return isNaN(value) ? 0 : value
+  const cleaned = String(value).replace(/[^0-9.-]/g, '')
+  const parsed = parseFloat(cleaned)
+  return isNaN(parsed) ? 0 : parsed
+}
+
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return '—'
   return new Intl.DateTimeFormat('pt-PT', {
