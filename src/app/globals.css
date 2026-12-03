@@ -370,3 +370,20 @@ select:focus {
   .section-title { font-size: 0.9rem !important; }
   .compact-mobile { padding: 10px !important; }
 }
+
+/* Página pública de adjudicação */
+.input-client {
+  width: 100%;
+  height: 2.9rem;
+  border-radius: 0.5rem;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  padding: 0 0.8rem;
+  font-size: 16px;
+  color: #0f172a;
+  outline: none;
+}
+.input-client:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}

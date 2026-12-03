@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getSession } from '@/lib/session'
 import { writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
 import { prisma } from '@/lib/prisma'
 
 export async function POST(req: NextRequest) {
+  if (!(await getSession())) {
+    return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  }
   try {
     const formData = await req.formData()
     const file = formData.get('file') as File
