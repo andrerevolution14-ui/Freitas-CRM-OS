@@ -67,14 +67,18 @@ export function AdjudicacaoDetalhe({ a, link, senderName, justCreated }: { a: A;
     ENVIADO: a.createdAt, ABERTO: a.openedAt, ASSINADO: a.signedAt, COMPROVATIVO: a.proofUploadedAt, PAGO: a.paidAt,
   }
 
-  const run = (fn: () => Promise<void>) => {
+  const run = (fn: () => Promise<{ ok: boolean; error?: string }>) => {
     setError(null)
     startTransition(async () => {
       try {
-        await fn()
+        const res = await fn()
+        if (!res.ok) {
+          setError(res.error ?? 'Ocorreu um erro.')
+          return
+        }
         router.refresh()
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Ocorreu um erro.')
+      } catch {
+        setError('Ocorreu um erro. Verifique a ligação e tente novamente.')
       }
     })
   }

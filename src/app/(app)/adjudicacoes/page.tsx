@@ -3,12 +3,20 @@ import { Plus, FileSignature } from 'lucide-react'
 import { getAdjudications } from '@/server/actions/adjudicacoes'
 import { eur, dataPt } from '@/lib/adjudicacao/shared'
 import { AdjudicationStatusBadge } from './status-badge'
+import { MISSING_TABLE_MESSAGE, isMissingTable } from '@/lib/adjudicacao/errors'
 
 export const metadata = { title: 'Adjudicações' }
 export const dynamic = 'force-dynamic'
 
 export default async function AdjudicacoesPage() {
-  const items = await getAdjudications()
+  let items: Awaited<ReturnType<typeof getAdjudications>> = []
+  let setupError: string | null = null
+  try {
+    items = await getAdjudications()
+  } catch (err) {
+    if (!isMissingTable(err)) throw err
+    setupError = MISSING_TABLE_MESSAGE
+  }
 
   return (
     <div className="space-y-4 animate-fade-in max-w-4xl">
@@ -22,7 +30,11 @@ export default async function AdjudicacoesPage() {
         </Link>
       </div>
 
-      {items.length === 0 ? (
+      {setupError ? (
+        <div className="p-4 bg-amber-50 border border-amber-200 rounded-[4px] text-sm text-amber-900">
+          <strong>Falta um passo de configuração.</strong> {setupError}
+        </div>
+      ) : items.length === 0 ? (
         <div className="p-10 bg-white border border-slate-200 rounded-[4px] text-center">
           <FileSignature className="w-8 h-8 text-slate-300 mx-auto" />
           <p className="text-sm text-slate-600 mt-2">Ainda não há links de adjudicação.</p>

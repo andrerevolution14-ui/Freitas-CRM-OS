@@ -83,7 +83,7 @@ export function NovaAdjudicacaoForm({ initial }: { initial: Initial }) {
     setError(null)
     startTransition(async () => {
       try {
-        const adj = await createAdjudication({
+        const res = await createAdjudication({
           leadId: initial.leadId,
           quoteNumber,
           clientName,
@@ -99,9 +99,14 @@ export function NovaAdjudicacaoForm({ initial }: { initial: Initial }) {
           startDate,
           endDate: shownEnd,
         })
-        router.push(`/adjudicacoes/${adj.id}?novo=1`)
+        if (!res.ok) {
+          setError(res.error)
+          return
+        }
+        router.push(`/adjudicacoes/${res.data.id}?novo=1`)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Não foi possível criar o link.')
+        console.error(err)
+        setError('Não foi possível criar o link. Verifique a ligação e tente novamente.')
       }
     })
   }

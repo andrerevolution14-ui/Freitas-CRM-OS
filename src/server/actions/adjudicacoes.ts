@@ -4,12 +4,31 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/session'
 import { revalidatePath } from 'next/cache'
 import { generateCode } from '@/lib/adjudicacao/server'
+import { MISSING_TABLE_MESSAGE, isMissingTable } from '@/lib/adjudicacao/errors'
 import { calcTrancheAmounts, round2, type Tranche } from '@/lib/adjudicacao/shared'
+
+// Erros com mensagem para mostrar ao utilizador. Em produção o Next.js esconde as
+// mensagens de erros lançados em Server Actions, por isso estas funções devolvem
+// { error } em vez de lançar.
+class UserError extends Error {}
+
+export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string }
+
+async function toResult<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
+  try {
+    return { ok: true, data: await fn() }
+  } catch (err) {
+    if (err instanceof UserError) return { ok: false, error: err.message }
+    if (isMissingTable(err)) return { ok: false, error: MISSING_TABLE_MESSAGE }
+    console.error('[ADJUDICACOES]', err)
+    return { ok: false, error: 'Ocorreu um erro inesperado. Tente novamente.' }
+  }
+}
 
 async function requireUserId() {
   const session = await getSession()
   const id = (session?.user as { id?: string } | undefined)?.id
-  if (!session || !id) throw new Error('Sessão expirada. Volte a entrar.')
+  if (!session || !id) throw new UserError('Sessão expirada. Volte a entrar.')
   return id
 }
 
@@ -89,12 +108,12 @@ export type CreateAdjudicationInput = {
   endDate: string // yyyy-mm-dd
 }
 
-export async function createAdjudication(input: CreateAdjudicationInput) {
+async function createAdjudicationImpl(input: CreateAdjudicationInput) {
   const createdById = await requireUserId()
 
   const req = (v: string | undefined | null, label: string) => {
     const s = (v ?? '').trim()
-    if (!s) throw new Error(`Falta preencher: ${label}`)
+    if (!s) throw new UserError(`Falta preencher: ${label}`)
     return s
   }
   const quoteNumber = req(input.quoteNumber, 'número do orçamento')
@@ -104,14 +123,14 @@ export async function createAdjudication(input: CreateAdjudicationInput) {
   const workDescription = req(input.workDescription, 'resumo dos trabalhos')
 
   const baseValue = round2(Number(input.baseValue))
-  if (!(baseValue > 0)) throw new Error('O valor sem IVA tem de ser maior que zero.')
+  if (!(baseValue > 0)) throw new UserError('O valor sem IVA tem de ser maior que zero.')
   const vatRate = Number(input.vatRate)
-  if (![6, 13, 23].includes(vatRate)) throw new Error('Taxa de IVA inválida.')
+  if (![6, 13, 23].includes(vatRate)) throw new UserError('Taxa de IVA inválida.')
   const totalValue = round2(baseValue * (1 + vatRate / 100))
 
   const percentages = input.tranches.map((t) => Number(t.percentage))
-  if (!input.tranches.length || percentages.some((p) => !(p > 0))) throw new Error('Cada prestação tem de ter uma percentagem maior que zero.')
-  if (Math.abs(percentages.reduce((a, b) => a + b, 0) - 100) > 0.01) throw new Error('As prestações têm de somar 100%.')
+  if (!input.tranches.length || percentages.some((p) => !(p > 0))) throw new UserError('Cada prestação tem de ter uma percentagem maior que zero.')
+  if (Math.abs(percentages.reduce((a, b) => a + b, 0) - 100) > 0.01) throw new UserError('As prestações têm de somar 100%.')
   const amounts = calcTrancheAmounts(totalValue, input.tranches)
   const tranches: Tranche[] = input.tranches.map((t, i) => ({
     label: req(t.label, 'nome da prestação'),
@@ -122,15 +141,15 @@ export async function createAdjudication(input: CreateAdjudicationInput) {
 
   const depositAmount = round2(Number(input.depositAmount))
   if (!(depositAmount >= 0) || depositAmount > tranches[0].amount) {
-    throw new Error('O sinal não pode ser maior que a 1.ª prestação.')
+    throw new UserError('O sinal não pode ser maior que a 1.ª prestação.')
   }
 
   const workingDays = Math.round(Number(input.workingDays))
-  if (!(workingDays > 0)) throw new Error('Indique o prazo em dias úteis.')
+  if (!(workingDays > 0)) throw new UserError('Indique o prazo em dias úteis.')
   const startDate = new Date(`${input.startDate}T12:00:00Z`)
   const endDate = new Date(`${input.endDate}T12:00:00Z`)
-  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) throw new Error('Datas inválidas.')
-  if (endDate < startDate) throw new Error('A data de fim é anterior à data de início.')
+  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) throw new UserError('Datas inválidas.')
+  if (endDate < startDate) throw new UserError('A data de fim é anterior à data de início.')
 
   let leadId: string | null = input.leadId || null
   if (leadId) {
@@ -171,25 +190,37 @@ export async function createAdjudication(input: CreateAdjudicationInput) {
       throw err
     }
   }
-  throw new Error('Não foi possível gerar o link. Tente novamente.')
+  throw new UserError('Não foi possível gerar o link. Tente novamente.')
 }
 
-export async function confirmAdjudicationPayment(id: string) {
+async function confirmAdjudicationPaymentImpl(id: string) {
   await requireUserId()
   const adj = await prisma.adjudication.findUnique({ where: { id }, select: { status: true, signedAt: true } })
-  if (!adj) throw new Error('Adjudicação não encontrada.')
-  if (!adj.signedAt) throw new Error('O cliente ainda não assinou o contrato.')
-  if (adj.status === 'CANCELADO') throw new Error('Esta adjudicação foi cancelada.')
+  if (!adj) throw new UserError('Adjudicação não encontrada.')
+  if (!adj.signedAt) throw new UserError('O cliente ainda não assinou o contrato.')
+  if (adj.status === 'CANCELADO') throw new UserError('Esta adjudicação foi cancelada.')
   await prisma.adjudication.update({ where: { id }, data: { status: 'PAGO', paidAt: new Date() } })
   revalidatePath(`/adjudicacoes/${id}`)
   revalidatePath('/adjudicacoes')
 }
 
-export async function cancelAdjudication(id: string) {
+async function cancelAdjudicationImpl(id: string) {
   await requireUserId()
   const adj = await prisma.adjudication.findUnique({ where: { id }, select: { status: true } })
-  if (!adj) throw new Error('Adjudicação não encontrada.')
+  if (!adj) throw new UserError('Adjudicação não encontrada.')
   await prisma.adjudication.update({ where: { id }, data: { status: 'CANCELADO', cancelledAt: new Date() } })
   revalidatePath(`/adjudicacoes/${id}`)
   revalidatePath('/adjudicacoes')
+}
+
+export async function createAdjudication(input: CreateAdjudicationInput) {
+  return toResult(() => createAdjudicationImpl(input))
+}
+
+export async function confirmAdjudicationPayment(id: string) {
+  return toResult(() => confirmAdjudicationPaymentImpl(id))
+}
+
+export async function cancelAdjudication(id: string) {
+  return toResult(() => cancelAdjudicationImpl(id))
 }
