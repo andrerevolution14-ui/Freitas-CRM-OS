@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { headers } from 'next/headers'
 import { getAdjudication } from '@/server/actions/adjudicacoes'
 import { getSession } from '@/lib/session'
 import { PUBLIC_BASE_URL } from '@/lib/adjudicacao/config'
@@ -13,13 +14,19 @@ export default async function AdjudicacaoDetailPage({
 }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
   const { id } = await params
   const { novo } = await searchParams
-  const [a, session] = await Promise.all([getAdjudication(id), getSession()])
+  const [a, session, h] = await Promise.all([getAdjudication(id), getSession(), headers()])
   if (!a) notFound()
+
+  // Em produção o link usa sempre o domínio oficial. Nas pré-visualizações da Vercel e em
+  // desenvolvimento usa o endereço atual, para o link de teste abrir esta mesma versão.
+  const host = h.get('x-forwarded-host') || h.get('host')
+  const isProduction = process.env.VERCEL_ENV ? process.env.VERCEL_ENV === 'production' : process.env.NODE_ENV === 'production'
+  const baseUrl = !isProduction && host ? `${host.startsWith('localhost') ? 'http' : 'https'}://${host}` : PUBLIC_BASE_URL
 
   return (
     <AdjudicacaoDetalhe
       a={{ ...a, tranches: a.tranches as unknown as Tranche[] }}
-      link={`${PUBLIC_BASE_URL}/a/${a.code}`}
+      link={`${baseUrl}/a/${a.code}`}
       senderName={session?.user?.name?.split(' ')[0] ?? 'Freitas Renovações'}
       justCreated={novo === '1'}
     />
