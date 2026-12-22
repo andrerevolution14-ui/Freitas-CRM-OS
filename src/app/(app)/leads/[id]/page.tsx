@@ -8,6 +8,8 @@ import { DeleteLeadButton } from './delete-lead-button'
 import { EditLeadButton } from './edit-lead-button'
 import { LeadNotesSection } from './lead-notes-section'
 import { LeadProfitShareSection } from './lead-profit-share'
+import { LeadAdjudicationsSection } from './lead-adjudications'
+import { getAdjudications } from '@/server/actions/adjudicacoes'
 
 const STATUS_COLOR: Record<LeadStatus, string> = {
   NOVA_LEAD: 'badge-blue',
@@ -19,7 +21,11 @@ const STATUS_COLOR: Record<LeadStatus, string> = {
 
 export default async function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const lead = await getLead(id)
+  const [lead, adjudications] = await Promise.all([
+    getLead(id),
+    // Não deixa a ficha da lead falhar se a tabela de adjudicações ainda não existir na base de dados.
+    getAdjudications(id).catch(() => []),
+  ])
   if (!lead) notFound()
 
   const urgencyBadge = getUrgencyBadge(lead.urgency)
@@ -85,6 +91,8 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
           />
         </div>
       )}
+
+      {!lead.deletedAt && <LeadAdjudicationsSection leadId={lead.id} items={adjudications} />}
 
       {/* Widget de Divisão de Lucro Provisório */}
       <LeadProfitShareSection

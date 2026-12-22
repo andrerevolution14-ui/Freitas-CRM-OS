@@ -38,5 +38,6 @@ export const config = {
     '/notas/:path*',
     '/pro-formas/:path*',
     '/calendario/:path*',
+    '/adjudicacoes/:path*',
   ],
 }

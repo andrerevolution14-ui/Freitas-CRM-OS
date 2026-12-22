@@ -26,6 +26,7 @@ model User {
   notes    Note[]
   leads    Lead[]
   projects Project[]
+  adjudications Adjudication[]
 }
 
 model Lead {
@@ -47,6 +48,7 @@ model Lead {
   deleteReason       String?
   notes              Note[]
   project            Project?
+  adjudications      Adjudication[]
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -160,6 +162,66 @@ model Note {
   updatedAt DateTime  @updatedAt
 
   // Audit
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id])
+}
+
+// Adjudicação online: link enviado ao cliente para ler o contrato, assinar,
+// pagar o sinal e enviar o comprovativo.
+model Adjudication {
+  id     String @id @default(uuid())
+  code   String @unique // código curto do link público (/a/CODE)
+  status String @default("ENVIADO") // ENVIADO, ABERTO, ASSINADO, COMPROVATIVO, PAGO, CANCELADO
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id])
+
+  // Dados do orçamento (preenchidos pela Freitas)
+  quoteNumber     String
+  clientName      String
+  clientPhone     String
+  clientEmail     String?
+  workAddress     String
+  workDescription String
+  baseValue       Float // sem IVA
+  vatRate         Float // 6 ou 23
+  totalValue      Float // com IVA
+  depositAmount   Float // sinal de reserva
+  tranches        Json // [{ label, milestone, percentage, amount }]
+  workingDays     Int
+  startDate       DateTime
+  endDate         DateTime
+
+  // Abertura
+  openedAt DateTime?
+
+  // Assinatura (preenchido pelo cliente)
+  signedName          String?
+  signedNIF           String?
+  signedCC            String?
+  signedAddress       String?
+  signedEmail         String?
+  earlyStartRequested Boolean   @default(false)
+  signatureImage      String? // PNG em data URL
+  contractText        String? // texto exato assinado
+  contractHash        String? // SHA-256 do texto assinado
+  signedAt            DateTime?
+  signedIp            String?
+  signedUserAgent     String?
+
+  // Comprovativo do sinal
+  proofData       Bytes?
+  proofMime       String?
+  proofName       String?
+  proofUploadedAt DateTime?
+
+  // Confirmação do pagamento pela Freitas
+  paidAt      DateTime?
+  cancelledAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   createdById String?
   createdBy   User?   @relation(fields: [createdById], references: [id])
 }
